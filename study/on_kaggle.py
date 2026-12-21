@@ -10,7 +10,8 @@ Kaggle's proxy exists only inside such a notebook, so this file takes the place 
 
 The models of one call run one after the other. For every request the proxy sets aside the price of the
 longest possible answer, up to 5 dollars, so several large models at once block each other. A request
-that is refused for that reason waits and tries again. Replies that are already in study/replies/ are kept and not asked again. The files land in replies/ in the notebook's output.
+that is refused for that reason waits and tries again. Replies that are already in study/replies/ are
+kept and not asked again. The files land in replies/ in the notebook's output.
 """
 
 from __future__ import annotations
