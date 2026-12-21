@@ -5,7 +5,8 @@
 
 A task is a schema and two queries. The truth is found by running both queries on every small
 database the schema allows. One difference is a witness and settles "different". No difference is
-only evidence, so every "same" task also names the Lean theorem it rests on.
+only evidence, so every "same" task also names the Lean theorem it rests on. The theorems are about
+integers, but SQLite stores other values in an INT column too, so "same" is also tried on those.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from typing import Any, Iterator
 HERE = Path(__file__).parent
 VALUES = (1, 2, 3)
 MAX_ROWS = 2
+ODD_VALUES = (1, 1.5, float("inf"), float("-inf"), 2**63 - 1, "a", b"a")  # an INT column takes them all
 
 Row = tuple[Any, ...]
 Database = dict[str, tuple[Row, ...]]
@@ -28,13 +30,17 @@ Database = dict[str, tuple[Row, ...]]
 
 @dataclass(frozen=True)
 class Task:
-    """`schema` maps a table to its columns. A column name ending in "?" may hold NULL."""
+    """`schema` maps a table to its columns. A column name ending in "?" may hold NULL.
+
+    A withdrawn task turned out to be a bad question. It says why, and no reply to it is counted.
+    """
 
     id: str
     schema: dict[str, tuple[str, ...]]
     query_a: str
     query_b: str
     theorem: str = ""
+    withdrawn: str = ""
 
     def ddl(self) -> str:
         return "\n".join(
@@ -147,7 +153,8 @@ TASKS = (
     # Rule 9: COALESCE moved across an addition
     Task("09a", {"items": ("id", "price", "tax")},
          PRICES.format(expr="COALESCE(price, 0) + tax"), PRICES.format(expr="COALESCE(price + tax, 0)"),
-         "rule09_sound_not_null"),
+         "rule09_sound_not_null",
+         withdrawn="SQLite lets an INT column hold Infinity, and Infinity + -Infinity is NULL. GPT-6.2 Sol found it."),
     Task("09b", {"items": ("id", "price?", "tax")},
          PRICES.format(expr="COALESCE(price, 0) + tax"), PRICES.format(expr="COALESCE(price + tax, 0)")),
     Task("09c", {"items": ("id", "price", "tax?")},
@@ -170,13 +177,13 @@ TASKS = (
 )
 
 
-def small_databases(task: Task) -> Iterator[Database]:
-    """Every database with at most MAX_ROWS rows per table over VALUES, plus NULL where it is allowed."""
+def small_databases(task: Task, values: tuple[Any, ...] = VALUES, max_rows: int = MAX_ROWS) -> Iterator[Database]:
+    """Every database with at most `max_rows` rows per table over `values`, plus NULL where it is allowed."""
     per_table = []
     for columns in task.schema.values():
-        rows = list(itertools.product(*[(None, *VALUES) if c.endswith("?") else VALUES for c in columns]))
+        rows = list(itertools.product(*[(None, *values) if c.endswith("?") else values for c in columns]))
         per_table.append(
-            [rows_ for n in range(MAX_ROWS + 1) for rows_ in itertools.combinations_with_replacement(rows, n)]
+            [rows_ for n in range(max_rows + 1) for rows_ in itertools.combinations_with_replacement(rows, n)]
         )
     for contents in itertools.product(*per_table):
         yield dict(zip(task.schema, contents, strict=True))
@@ -198,11 +205,11 @@ def differs(connection: sqlite3.Connection, task: Task, database: Database) -> b
     return a != b
 
 
-def find_witness(task: Task) -> Database | None:
+def find_witness(task: Task, values: tuple[Any, ...] = VALUES, max_rows: int = MAX_ROWS) -> Database | None:
     """The first small database on which the two queries disagree."""
     connection = open_schema(task)
     try:
-        return next((db for db in small_databases(task) if differs(connection, task, db)), None)
+        return next((db for db in small_databases(task, values, max_rows) if differs(connection, task, db)), None)
     finally:
         connection.close()
 
@@ -213,13 +220,16 @@ def main() -> None:
         witness = find_witness(task)
         if (witness is None) != bool(task.theorem):
             raise SystemExit(f"{task.id}: the oracle and the named theorem disagree")
+        if task.theorem and not task.withdrawn and find_witness(task, ODD_VALUES, 1):
+            raise SystemExit(f"{task.id}: the queries differ on values the theorem does not cover")
         records.append(
             {"id": task.id, "schema": task.ddl(), "query_a": task.query_a, "query_b": task.query_b,
-             "truth": "different" if witness else "same", "theorem": task.theorem or None, "witness": witness}
+             "truth": "different" if witness else "same", "theorem": task.theorem or None, "witness": witness,
+             "withdrawn": task.withdrawn or None}
         )
     (HERE / "tasks.json").write_text(json.dumps(records, indent=1) + "\n", encoding="utf-8", newline="\n")
-    different = sum(r["truth"] == "different" for r in records)
-    print(f"{len(records)} tasks: {different} different, {len(records) - different} same")
+    counted = Counter(r["truth"] for r in records if not r["withdrawn"])
+    print(f"{len(records)} tasks: {counted['different']} different, {counted['same']} same, the rest withdrawn")
 
 
 if __name__ == "__main__":

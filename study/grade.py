@@ -68,7 +68,8 @@ def main() -> None:
     rows = []
     missed: Counter[str] = Counter()
     for path in sorted((HERE / "replies").glob("*.jsonl")):
-        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        replies = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        records = [reply for reply in replies if not BY_ID[reply["task"]].withdrawn]
         if not records:
             continue
         grades = Counter()
@@ -76,15 +77,20 @@ def main() -> None:
             result = grade(BY_ID[record["task"]], record["text"])
             grades[result] += 1
             missed[record["task"]] += result == "missed"
-        rows.append((path.stem.replace("__", "/"), len(records), grades))
-    rows.sort(key=lambda row: (-row[2]["right"] / row[1], row[2]["missed"], row[0]))
+        host, *_, model = path.stem.split("__")
+        rows.append((model.removesuffix("_default"), host, len(records), grades))
+    rows.sort(key=lambda row: (-row[3]["right"] / row[2], row[3]["missed"], row[0]))
 
     columns = ("right", "right, wrong example", "missed", "false alarm", "no answer")
-    lines = ["| Model | Replies | " + " | ".join(c.capitalize() for c in columns) + " |",
-             "| :--- | ---: | " + " | ".join("---:" for _ in columns) + " |"]
-    lines += [f"| {name} | {n} | " + " | ".join(str(g[c]) for c in columns) + " |" for name, n, g in rows]
+    lines = ["| Model | Asked through | Replies | " + " | ".join(c.capitalize() for c in columns) + " |",
+             "| :--- | :--- | ---: | " + " | ".join("---:" for _ in columns) + " |"]
+    lines += [f"| {name} | {host} | {n} | " + " | ".join(str(g[c]) for c in columns) + " |"
+              for name, host, n, g in rows]
     table = "\n".join(lines)
-    (HERE / "results.md").write_text(table + "\n", encoding="utf-8", newline="\n")
+    page = HERE / "README.md"
+    before, start, rest = page.read_text(encoding="utf-8").partition("<!-- results -->\n")
+    _, end, after = rest.partition("<!-- end of results -->")
+    page.write_text(before + start + table + "\n" + end + after, encoding="utf-8", newline="\n")
     print(table)
     print("most often missed:", ", ".join(f"{task} ({n})" for task, n in missed.most_common(8) if n))
 

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "study"))
 
 from grade import BY_ID, grade  # noqa: E402
-from tasks import TASKS, find_witness  # noqa: E402
+from tasks import ODD_VALUES, TASKS, find_witness  # noqa: E402
 
 
 class StudyTest(unittest.TestCase):
@@ -24,6 +24,12 @@ class StudyTest(unittest.TestCase):
             with self.subTest(task=task.id):
                 self.assertEqual(find_witness(task) is None, bool(task.theorem))
                 self.assertTrue(not task.theorem or task.theorem in proved)
+
+    def test_same_also_holds_for_odd_values_unless_the_task_is_withdrawn(self):
+        for task in TASKS:
+            if task.theorem:
+                with self.subTest(task=task.id):
+                    self.assertEqual(find_witness(task, ODD_VALUES, 1) is not None, bool(task.withdrawn))
 
     def test_stored_answers_are_what_the_oracle_finds_today(self):
         stored = json.loads((ROOT / "study" / "tasks.json").read_text(encoding="utf-8"))

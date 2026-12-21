@@ -24,6 +24,8 @@ from typing import Any
 
 from tasks import HERE, TASKS, Task
 
+COUNTED = tuple(task for task in TASKS if not task.withdrawn)
+
 PROVIDERS = {
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
     "cerebras": ("https://api.cerebras.ai/v1", "CEREBRAS_API_KEY"),
@@ -96,7 +98,7 @@ def unanswered(path: Path, repeats: int) -> tuple[list[dict[str, Any]], list[tup
     """The replies kept in `path`, and the questions that still have none."""
     kept = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
     done = {(record["task"], record["repeat"]) for record in kept}
-    return kept, [(task, n) for n in range(repeats) for task in TASKS if (task.id, n) not in done]
+    return kept, [(task, n) for n in range(repeats) for task in COUNTED if (task.id, n) not in done]
 
 
 def main() -> None:
