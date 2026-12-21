@@ -14,10 +14,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
 from tasks import HERE, TASKS, Task
@@ -86,6 +88,17 @@ def text_of(reply: dict[str, Any]) -> str:
     return content
 
 
+def reply_file(model: str) -> str:
+    return re.sub(r"[/:@]", lambda mark: "__" if mark[0] == "/" else "_", model) + ".jsonl"
+
+
+def unanswered(path: Path, repeats: int) -> tuple[list[dict[str, Any]], list[tuple[Task, int]]]:
+    """The replies kept in `path`, and the questions that still have none."""
+    kept = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+    done = {(record["task"], record["repeat"]) for record in kept}
+    return kept, [(task, n) for n in range(repeats) for task in TASKS if (task.id, n) not in done]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("model")
@@ -93,11 +106,9 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
 
-    path = HERE / "replies" / f"{args.model.replace('/', '__').replace(':', '_')}.jsonl"
+    path = HERE / "replies" / reply_file(args.model)
     path.parent.mkdir(exist_ok=True)
-    kept = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
-    done = {(record["task"], record["repeat"]) for record in kept}
-    todo = [(task, n) for n in range(args.repeats) for task in TASKS if (task.id, n) not in done]
+    kept, todo = unanswered(path, args.repeats)
 
     def ask(job: tuple[Task, int]) -> dict[str, Any]:
         task, repeat = job
@@ -118,7 +129,7 @@ def main() -> None:
             except (RuntimeError, OSError, KeyError, ValueError) as error:
                 failures += 1
                 print(f"{args.model} {job[0].id}: {type(error).__name__} {str(error)[:200]}")
-    print(f"{args.model}: {len(todo) - failures} new replies, {failures} failed, {len(done)} kept")
+    print(f"{args.model}: {len(todo) - failures} new replies, {failures} failed, {len(kept)} kept")
 
 
 if __name__ == "__main__":
