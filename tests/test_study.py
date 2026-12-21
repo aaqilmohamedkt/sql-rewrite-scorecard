@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +44,11 @@ class StudyTest(unittest.TestCase):
         ):
             with self.subTest(reply=reply):
                 self.assertEqual(grade(task, reply), expected)
+
+    def test_a_reply_that_disproves_the_key_stops_the_grader(self):
+        wrong_key = replace(BY_ID["02b"], theorem="rule02_sound_not_null")
+        with self.assertRaisesRegex(ValueError, "answer key is wrong"):
+            grade(wrong_key, '{"answer": "different", "database": {"visits": [[null]]}}')
 
 
 if __name__ == "__main__":

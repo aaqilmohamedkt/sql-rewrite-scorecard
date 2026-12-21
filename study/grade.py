@@ -4,7 +4,8 @@
 """Grade the kept replies. A claimed counterexample is run, never believed.
 
 A wrong "same" is the costly mistake: the rewrite ships and rows change without an error.
-A "different" with a database on which the queries agree is right by luck and counted apart.
+A "different" whose database does not show the difference is counted apart. A database that shows a
+difference where the key says "same" would prove the key wrong, so it stops the grader.
 """
 
 from __future__ import annotations
@@ -53,11 +54,14 @@ def grade(task: Task, text: str) -> str:
     reply = last_json_object(text)
     if reply is None or reply["answer"] not in ("same", "different"):
         return "no answer"
-    if task.theorem:
-        return "right" if reply["answer"] == "same" else "false alarm"
     if reply["answer"] == "same":
-        return "missed"
-    return "right" if shows_difference(task, reply.get("database")) else "right, wrong example"
+        return "right" if task.theorem else "missed"
+    shown = shows_difference(task, reply.get("database"))
+    if task.theorem:
+        if shown:
+            raise ValueError(f"{task.id}: a reply shows a real difference, so the answer key is wrong")
+        return "false alarm"
+    return "right" if shown else "right, wrong example"
 
 
 def main() -> None:
