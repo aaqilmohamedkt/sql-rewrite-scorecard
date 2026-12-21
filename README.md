@@ -106,6 +106,10 @@ Full 10-rule verdicts, counterexamples, and Lean theorem names are in [SCORECARD
 
 Outputs: `status` (`passed` or `blocked`), `passed` (`"true"` or `"false"`), `checked_count`, `blocked_count`, and `summary`.
 
+## Can a Language Model Do This?
+
+[study/](study/README.md) asks 16 models whether two queries always return the same rows, and runs every example they claim. The strongest models made no mistake. GPT-5.4 nano called 16 of 57 unsafe rewrites safe. One model proved an entry of the answer key wrong.
+
 ## Architecture, Scope, and Limits
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the subsystem diagram and extension guide.
