@@ -1,0 +1,89 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
+
+"""Grade the kept replies. A claimed counterexample is run, never believed.
+
+A wrong "same" is the costly mistake: the rewrite ships and rows change without an error.
+A "different" with a database on which the queries agree is right by luck and counted apart.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections import Counter
+from typing import Any
+
+from tasks import HERE, TASKS, Task, differs, open_schema
+
+BY_ID = {task.id: task for task in TASKS}
+
+
+def last_json_object(text: str) -> dict[str, Any] | None:
+    """The last JSON object in the text that holds an answer, so that prose around it does no harm."""
+    decoder = json.JSONDecoder()
+    found = None
+    position = text.find("{")
+    while position != -1:
+        try:
+            value, end = decoder.raw_decode(text, position)
+        except ValueError:
+            end = position + 1
+        else:
+            if isinstance(value, dict) and "answer" in value:
+                found = value
+        position = text.find("{", end)
+    return found
+
+
+def shows_difference(task: Task, database: Any) -> bool:
+    """True if the claimed database obeys the schema and the two queries disagree on it."""
+    if not isinstance(database, dict) or not set(database) <= set(task.schema):
+        return False
+    connection = open_schema(task)
+    try:
+        return differs(connection, task, {table: database.get(table, []) for table in task.schema})
+    except (sqlite3.Error, TypeError, ValueError):
+        return False
+    finally:
+        connection.close()
+
+
+def grade(task: Task, text: str) -> str:
+    reply = last_json_object(text)
+    if reply is None or reply["answer"] not in ("same", "different"):
+        return "no answer"
+    if task.theorem:
+        return "right" if reply["answer"] == "same" else "false alarm"
+    if reply["answer"] == "same":
+        return "missed"
+    return "right" if shows_difference(task, reply.get("database")) else "right, wrong example"
+
+
+def main() -> None:
+    rows = []
+    missed: Counter[str] = Counter()
+    for path in sorted((HERE / "replies").glob("*.jsonl")):
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        if not records:
+            continue
+        grades = Counter()
+        for record in records:
+            result = grade(BY_ID[record["task"]], record["text"])
+            grades[result] += 1
+            missed[record["task"]] += result == "missed"
+        rows.append((path.stem.replace("__", "/"), len(records), grades))
+    rows.sort(key=lambda row: (-row[2]["right"] / row[1], row[2]["missed"], row[0]))
+
+    columns = ("right", "right, wrong example", "missed", "false alarm", "no answer")
+    lines = ["| Model | Replies | " + " | ".join(c.capitalize() for c in columns) + " |",
+             "| :--- | ---: | " + " | ".join("---:" for _ in columns) + " |"]
+    lines += [f"| {name} | {n} | " + " | ".join(str(g[c]) for c in columns) + " |" for name, n, g in rows]
+    table = "\n".join(lines)
+    (HERE / "results.md").write_text(table + "\n", encoding="utf-8", newline="\n")
+    print(table)
+    print("most often missed:", ", ".join(f"{task} ({n})" for task, n in missed.most_common(8) if n))
+
+
+if __name__ == "__main__":
+    main()
