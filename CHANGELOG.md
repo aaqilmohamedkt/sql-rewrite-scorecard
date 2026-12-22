@@ -5,6 +5,7 @@ All notable changes to `sql-rewrite-scorecard` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `engines/`: random queries about `NULL` run on DuckDB, SQLite, sqlglot, DataFusion and Polars. It found two cases where Polars 2.2.0 returns wrong rows.
 - `study/`: 38 pairs of queries put to 16 language models. Every claimed counterexample is executed, and the raw replies are kept.
 
 ### Changed
