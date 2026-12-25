@@ -187,6 +187,15 @@ def inspect_column_nullability(
     columns: dict[str, dict[str, str]],
 ) -> ColumnNullability:
     qual, col = ref
+    # Bind the qualifier before column lookup: a local column with the same
+    # name must not hide a correlated reference to a null-extended table.
+    if qual is not None and node.enclosing is not None:
+        scope: JoinNode | None = node
+        while scope is not None:
+            if any(alias == qual.lower() for _, alias in scope.sources):
+                node = scope
+                break
+            scope = scope.enclosing
     has_non_base_source = any(tbl is None or tbl not in tables for tbl, _ in node.sources)
     if qual is not None:
         qual_key = qual.lower()
