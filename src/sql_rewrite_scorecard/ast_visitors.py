@@ -263,7 +263,7 @@ def parse_with_clauses(
 
 def _passthrough_table(tokens, pos, ctes):
     rest = tokens[pos:]
-    if len(rest) < 4 or not is_word(rest, 0, "SELECT") or not is_punct(rest, 1, "*") or not is_word(rest, 2, "FROM"):
+    if len(rest) < 4 or not is_word(rest, 0, "SELECT") or not rest[1][1] == "*" or not is_word(rest, 2, "FROM"):
         return None
     table = rest[3][1].lower() if rest[3][0] in ("WORD", "IDENT") else None
     if table is None:
