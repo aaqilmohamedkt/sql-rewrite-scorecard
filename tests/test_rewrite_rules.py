@@ -316,6 +316,18 @@ class TestRewriteRules(unittest.TestCase):
             self.assertFalse(r1_coll[0].allowed)
             self.assertEqual(r1_coll[0].lean_theorem, "")
             self.assertIn("collation", r1_coll[0].reason.lower())
+            ge_nullable = scan_sql_text(conn, "SELECT m.x FROM m WHERE m.note >= m.note", rules="rule10")
+            self.assertEqual(len(ge_nullable), 1)
+            self.assertFalse(ge_nullable[0].allowed)
+            le_nullable = scan_sql_text(conn, "SELECT m.x FROM m WHERE m.note <= m.note", rules="rule10")
+            self.assertEqual(len(le_nullable), 1)
+            self.assertFalse(le_nullable[0].allowed)
+            ge_sound = scan_sql_text(conn, "SELECT m.x FROM m WHERE m.x >= m.x", rules="rule10")
+            self.assertEqual(len(ge_sound), 1)
+            self.assertTrue(ge_sound[0].allowed)
+            le_sound = scan_sql_text(conn, "SELECT m.x FROM m WHERE m.x <= m.x", rules="rule10")
+            self.assertEqual(len(le_sound), 1)
+            self.assertTrue(le_sound[0].allowed)
         finally:
             conn.close()
 
