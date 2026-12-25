@@ -240,7 +240,7 @@ def check_rule10_self_equality(
     findings: list[QueryFinding] = []
     for atom in collect_atomic_predicates(clause_tokens):
         comp = parse_simple_comparison(atom)
-        if comp is None or comp[1] != "=":
+        if comp is None or comp[1] not in ("=", ">=", "<="):
             continue
         lhs, _, rhs = comp
         lhs_ref = is_shadowed_bool_column(lhs, node, tables, columns) or parse_bare_column_ref(lhs)
@@ -266,21 +266,21 @@ def check_rule10_self_equality(
             theorem = "rule10_unsound_nullable"
             reason = (
                 f"Blocked: {lhs_info.label} is nullable; "
-                f"{lhs_info.label} = {lhs_info.label} evaluates to UNKNOWN on NULL instead of TRUE."
+                f"{lhs_info.label} {comp[1]} {lhs_info.label} evaluates to UNKNOWN on NULL instead of TRUE."
             )
         elif lhs_info.is_null_extended:
             allowed = False
             theorem = "rule10_unsound_nullable"
             reason = (
                 f"Blocked: {lhs_info.label} can be null-extended by an outer join; "
-                f"{lhs_info.label} = {lhs_info.label} evaluates to UNKNOWN on unmatched rows instead of TRUE."
+                f"{lhs_info.label} {comp[1]} {lhs_info.label} evaluates to UNKNOWN on unmatched rows instead of TRUE."
             )
         else:
             allowed = True
             theorem = "rule10_sound_not_null"
             reason = (
                 f"Allowed: {lhs_info.label} is NOT NULL and not null-extended by an outer join; "
-                f"{lhs_info.label} = {lhs_info.label} is always TRUE."
+                f"{lhs_info.label} {comp[1]} {lhs_info.label} is always TRUE."
             )
         findings.append(
             QueryFinding(
