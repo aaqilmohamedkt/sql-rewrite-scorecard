@@ -118,7 +118,7 @@ def _derived_source(inner: JoinNode, alias: str | None, *, total_row: bool) -> J
     """
     own = frozenset({(inner.passthrough, alias)})
     return JoinNode(
-        frozenset((table, None) for table, _ in inner.sources) | own,
+        own if inner.passthrough else frozenset((table, None) for table, _ in inner.sources) | own,
         frozenset((table, None) for table, _ in inner.null_extended),
         total_row,
     )
