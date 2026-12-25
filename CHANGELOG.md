@@ -4,6 +4,12 @@ All notable changes to `sql-rewrite-scorecard` are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- A page that runs the gate in the browser, <https://zuhalsicimkaradavut.com/sql-rewrite-scorecard/>. The schema and the queries stay in the tab.
+
+### Fixed
+- A condition inside hundreds of parentheses took many seconds.
+
 ## [1.4.0] - 2026-12-25
 
 ### Added
