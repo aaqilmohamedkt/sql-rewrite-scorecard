@@ -14,6 +14,8 @@ open SqlScorecard
 #print axioms rule01_unsound_nullable
 #print axioms rule01_unsound_outer_null
 #print axioms rule01_sound_not_null
+#print axioms rule01_unsound_guarded_nullable
+#print axioms rule01_sound_guarded
 
 #print axioms rule02_unsound_nullable
 #print axioms rule02_sound_not_null
@@ -45,3 +47,12 @@ open SqlScorecard
 #print axioms rule10_unsound_nullable
 #print axioms rule10_sound_not_null
 #print axioms rule10_sound_not_null_where
+
+#print axioms rule11_except_unsound_nullable
+#print axioms rule11_except_sound_not_null
+#print axioms rule11_intersect_unsound_nullable
+#print axioms rule11_intersect_sound_not_null
+#print axioms rule12_counterexample_avg
+#print axioms rule12_counterexample_sum_div_count_star
+#print axioms rule12_unsound_nullable
+#print axioms rule12_sound_not_null
